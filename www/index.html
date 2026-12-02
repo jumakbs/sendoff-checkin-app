@@ -2,12 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Josephine Malisa Sendoff</title>
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="ocr/jsQR.js"></script>
+  <script src="ocr/tesseract.min.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: #eef3f7; color: #0f172a; padding: 14px; padding-top: max(14px, env(safe-area-inset-top)); }
+    body { background: #eef3f7; color: #0f172a; padding: 14px; }
 
     /* Top Access Banner */
     #top-banner { display: none; border-radius: 16px; padding: 16px; margin-bottom: 14px; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,0.1); position: relative; }
@@ -53,11 +54,13 @@
 
     /* Scanner Box */
     #scan-form-box { display: none; background: #fff; border: 2px solid #1f7a6e; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .ocr-status { font-size: 12px; font-weight: 700; color: #1f7a6e; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
     .qr-preview { background: #f8fafc; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-family: monospace; font-size: 12px; word-break: break-all; margin-bottom: 10px; }
-    .scanner-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; background: #000; border-radius: 16px; overflow: hidden; }
+    .scanner-wrap { position: relative; width: 100%; aspect-ratio: 3 / 4; background: #000; border-radius: 16px; overflow: hidden; }
     video { width: 100%; height: 100%; object-fit: cover; }
     video::-webkit-media-controls { display: none !important; }
-    .reticle { position: absolute; inset: 16%; border: 3px solid rgba(255,255,255,0.85); border-radius: 18px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0,0,0,0.35); }
+    .guide-overlay { position: absolute; inset: 8%; border: 2px dashed rgba(255,255,255,0.85); border-radius: 16px; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; }
+    .guide-tag { background: rgba(15,23,42,0.75); color: #fff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; align-self: center; }
     canvas { display: none; }
 
     /* Card Preview */
@@ -99,7 +102,7 @@
       <div class="meta">entered hall</div>
     </div>
     <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
-    <div class="meta"><strong id="remaining-count">200</strong> remaining · Android & iOS Ready</div>
+    <div class="meta"><strong id="remaining-count">200</strong> remaining · Offline QR + OCR Ready</div>
   </div>
 
   <div class="tabs">
@@ -111,11 +114,12 @@
   <!-- 1. SCAN VIEW -->
   <div id="view-scan">
     <div id="scan-form-box">
+      <div class="ocr-status" id="ocr-status-text">Scanning guest name from card...</div>
       <label>Scanned QR Content</label>
       <div class="qr-preview" id="scanned-raw"></div>
 
-      <label for="scan-guest-name">Guest Full Name</label>
-      <input type="text" id="scan-guest-name" placeholder="Type guest name..." />
+      <label for="scan-guest-name">Guest Full Name (Auto-Captured)</label>
+      <input type="text" id="scan-guest-name" placeholder="Reading name or type manually..." />
 
       <label for="scan-card-type">Card Type</label>
       <select id="scan-card-type">
@@ -124,12 +128,15 @@
       </select>
 
       <button class="btn btn-primary" onclick="confirmCheckIn()">Save & Confirm Entry</button>
-      <button class="btn btn-secondary" onclick="resetScanner()">Scan Next QR</button>
+      <button class="btn btn-secondary" onclick="resetScanner()">Scan Next Card</button>
     </div>
 
     <div class="scanner-wrap" onclick="ensureVideoPlay()">
       <video id="video" autoplay muted playsinline></video>
-      <div class="reticle"></div>
+      <div class="guide-overlay">
+        <div class="guide-tag">Align Underlined Name Here</div>
+        <div class="guide-tag">Align QR Code at Bottom</div>
+      </div>
     </div>
     <canvas id="scan-canvas"></canvas>
   </div>
@@ -137,7 +144,7 @@
   <!-- 2. CREATE CARD VIEW -->
   <div id="view-create" style="display:none;">
     <div class="card">
-      <label for="new-guest-name">Guest Name (e.g. SADIK MGULULI)</label>
+      <label for="new-guest-name">Guest Name (e.g. BEATRICE KATEMBO)</label>
       <input type="text" id="new-guest-name" placeholder="Enter guest full name..." />
 
       <label for="new-card-type">Card Type</label>
@@ -177,16 +184,31 @@
   <script>
     const URL_X1 = "https://shorter.me/Josephine_malisa_sendoff";
     const URL_X2 = "https://shorter.me/Josephinemalisasendoff";
-    const STORAGE_KEY = "jm_sendoff_guests_cap_v1";
-    const PHOTO_KEY = "jm_sendoff_photo_cap_v1";
+    const STORAGE_KEY = "jm_sendoff_guests_v9";
+    const PHOTO_KEY = "jm_sendoff_photo_v9";
 
     let guests = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
     let bridePhotoDataUrl = localStorage.getItem(PHOTO_KEY) || "";
     let scanning = true;
+    let ocrWorker = null;
 
     const video = document.getElementById("video");
     const scanCanvas = document.getElementById("scan-canvas");
     const scanCtx = scanCanvas.getContext("2d");
+
+    async function initOfflineOcr() {
+      if (typeof Tesseract === "undefined") return;
+      try {
+        ocrWorker = await Tesseract.createWorker("eng", 1, {
+          workerPath: "ocr/worker.min.js",
+          corePath: "ocr/tesseract-core.wasm.js",
+          langPath: "ocr",
+          gzip: true
+        });
+      } catch (e) {
+        console.warn("Offline OCR init warning:", e);
+      }
+    }
 
     function switchTab(tab) {
       ["scan", "create", "guests"].forEach(t => {
@@ -195,7 +217,7 @@
       });
       if (tab === "guests") renderGuests();
       if (tab === "create" && !document.getElementById("new-guest-name").value) {
-        drawInvitationCard("SADIK MGULULI", "X1");
+        drawInvitationCard("BEATRICE KATEMBO", "X2");
       }
     }
 
@@ -222,11 +244,11 @@
       }
     }
 
-    /* ================= CAMERA & QR SCANNER ================= */
+    /* ================= CAMERA, QR & SIMULTANEOUS OCR ================= */
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" } },
+          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 1920 } },
           audio: false
         });
         video.srcObject = stream;
@@ -244,20 +266,59 @@
     }
 
     function scanLoop() {
-      if (scanning && video.readyState === video.HAVE_ENOUGH_DATA && typeof jsQR !== "undefined") {
+      if (scanning && video.readyState === video.HAVE_ENOUGH_DATA) {
         scanCanvas.width = video.videoWidth;
         scanCanvas.height = video.videoHeight;
         scanCtx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
         const img = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
         const code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
         if (code && code.data) {
-          onQrDetected(code.data.trim());
+          onQrDetected(code.data.trim(), scanCanvas);
         }
       }
       requestAnimationFrame(scanLoop);
     }
 
-    function onQrDetected(raw) {
+    function extractGuestNameFromOcrText(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const ignoredKeywords = [
+        "MWALIKO", "SENDOFF", "FAMILIA", "BWANA", "BIBI", "SEBASTIAN", "MALISA",
+        "DAR ES SALAAM", "WANAYOFURAHA", "KUKUALIKA", "NDUGU", "JAMAA", "RAFIKI",
+        "KWENYE", "MPENDWA", "JOSEPHINE", "ITAKAYOFANYIKA", "ALHAMIS", "DECEMBER",
+        "VENUE", "DELUX", "SINZA", "KUANZIA", "RANGI", "MAWASILIANO", "CHARLES", "LILIAN"
+      ];
+
+      let afterRafiki = false;
+      for (const line of lines) {
+        const upper = line.toUpperCase().replace(/[^A-Z\s.'-]/g, "").trim();
+        if (!upper || upper.length < 4) continue;
+        if (upper.includes("RAFIKI") || upper.includes("KUKUALIKA") || upper.includes("JAMAA")) {
+          afterRafiki = true;
+          continue;
+        }
+        if (upper.includes("KWENYE") || upper.includes("SENDOFF") || upper.includes("MPENDWA")) {
+          if (afterRafiki) break;
+        }
+        if (afterRafiki) {
+          const isHeader = ignoredKeywords.some(k => upper.includes(k));
+          if (!isHeader && upper.split(/\s+/).length >= 2) {
+            return upper;
+          }
+        }
+      }
+
+      for (const line of lines) {
+        const upper = line.toUpperCase().replace(/[^A-Z\s.'-]/g, "").trim();
+        const words = upper.split(/\s+/);
+        if (words.length >= 2 && words.length <= 4 && upper.length >= 6) {
+          const isHeader = ignoredKeywords.some(k => upper.includes(k));
+          if (!isHeader) return upper;
+        }
+      }
+      return "";
+    }
+
+    async function onQrDetected(raw, capturedCanvas) {
       scanning = false;
       const lower = raw.toLowerCase();
 
@@ -272,36 +333,72 @@
       }
 
       const cardType = isX2 ? "X2" : "X1";
+      document.getElementById("scanned-raw").textContent = raw;
+      document.getElementById("scan-card-type").value = cardType;
+      document.getElementById("scan-form-box").style.display = "block";
+
       let extractedName = "";
       const nameMatch = raw.match(/Guest:\s*([^|\n]+)/i);
       if (nameMatch && nameMatch[1]) {
-        extractedName = nameMatch[1].trim();
+        extractedName = nameMatch[1].trim().toUpperCase();
       }
 
-      document.getElementById("scanned-raw").textContent = raw;
-      document.getElementById("scan-card-type").value = cardType;
-      document.getElementById("scan-guest-name").value = extractedName;
-      document.getElementById("scan-form-box").style.display = "block";
-
       if (extractedName) {
-        const existing = guests.find(g => g.name.toLowerCase() === extractedName.toLowerCase());
-        if (existing) {
-          showTopBanner("duplicate", "Duplicate Entry Blocked", extractedName + " already entered at " + existing.time, cardType);
-        } else {
-          showTopBanner("success", "Scan Successful – Access Granted", "Allowed to enter the hall (" + extractedName + ")", cardType);
+        document.getElementById("ocr-status-text").textContent = "✓ Name read directly from QR code";
+        applyDetectedGuest(extractedName, cardType);
+        return;
+      }
+
+      document.getElementById("scan-guest-name").value = "";
+      document.getElementById("ocr-status-text").textContent = "⏳ Reading underlined guest name from card...";
+      showTopBanner("success", "Scan Successful – Access Granted", "Reading guest name from card...", cardType);
+
+      try {
+        const cropCanvas = document.createElement("canvas");
+        cropCanvas.width = capturedCanvas.width;
+        cropCanvas.height = Math.floor(capturedCanvas.height * 0.58);
+        const cCtx = cropCanvas.getContext("2d");
+        cCtx.drawImage(capturedCanvas, 0, 0, cropCanvas.width, cropCanvas.height, 0, 0, cropCanvas.width, cropCanvas.height);
+
+        let ocrText = "";
+        if (ocrWorker) {
+          const res = await ocrWorker.recognize(cropCanvas);
+          ocrText = res.data.text || "";
+        } else if (typeof Tesseract !== "undefined") {
+          const res = await Tesseract.recognize(cropCanvas, "eng");
+          ocrText = res.data.text || "";
         }
-      } else {
-        showTopBanner("success", "Scan Successful – Access Granted", "Valid " + cardType + " QR. Enter guest name below to save.", cardType);
+
+        const detectedName = extractGuestNameFromOcrText(ocrText);
+        if (detectedName) {
+          document.getElementById("ocr-status-text").textContent = "✓ Auto-captured name from card";
+          applyDetectedGuest(detectedName, cardType);
+        } else {
+          document.getElementById("ocr-status-text").textContent = "Could not clearly read name — please type below:";
+          document.getElementById("scan-guest-name").focus();
+        }
+      } catch (err) {
+        document.getElementById("ocr-status-text").textContent = "Enter guest name below to complete check-in:";
         document.getElementById("scan-guest-name").focus();
       }
     }
 
+    function applyDetectedGuest(name, cardType) {
+      document.getElementById("scan-guest-name").value = name;
+      const existing = guests.find(g => g.name.toLowerCase() === name.toLowerCase());
+      if (existing) {
+        showTopBanner("duplicate", "Duplicate Entry Blocked", name + " already entered at " + existing.time, cardType);
+      } else {
+        showTopBanner("success", "Scan Successful – Access Granted", "Allowed to enter hall: " + name, cardType);
+      }
+    }
+
     function confirmCheckIn() {
-      const name = document.getElementById("scan-guest-name").value.trim();
+      const name = document.getElementById("scan-guest-name").value.trim().toUpperCase();
       const cardType = document.getElementById("scan-card-type").value;
 
       if (!name) {
-        alert("Please type the guest's name first.");
+        alert("Please enter or verify the guest's name first.");
         return;
       }
 
@@ -314,7 +411,7 @@
       const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       guests.unshift({
         id: Date.now(),
-        name: name.toUpperCase(),
+        name: name,
         type: cardType,
         url: cardType === "X2" ? URL_X2 : URL_X1,
         time: timeStr
@@ -322,7 +419,7 @@
 
       localStorage.setItem(STORAGE_KEY, JSON.stringify(guests));
       updateCounter();
-      showTopBanner("success", "Scan Successful – Access Granted", name.toUpperCase() + " saved & allowed in hall", cardType);
+      showTopBanner("success", "Scan Successful – Access Granted", name + " saved & allowed in hall", cardType);
       resetScanner();
     }
 
@@ -331,7 +428,7 @@
       scanning = true;
     }
 
-    /* ================= 100% OFFLINE QR MATRIX GENERATOR ================= */
+    /* ================= OFFLINE QR MATRIX GENERATOR ================= */
     function drawOfflineQrMatrix(ctx, text, x, y, size) {
       const modules = 29;
       const cell = size / modules;
@@ -385,7 +482,7 @@
     }
 
     function generateCard() {
-      const rawName = document.getElementById("new-guest-name").value.trim() || "SADIK MGULULI";
+      const rawName = document.getElementById("new-guest-name").value.trim() || "BEATRICE KATEMBO";
       const guestName = rawName.toUpperCase();
       const cardType = document.getElementById("new-card-type").value;
       drawInvitationCard(guestName, cardType);
@@ -436,9 +533,7 @@
 
       if (bridePhotoDataUrl) {
         const img = new Image();
-        img.onload = () => {
-          ctx.drawImage(img, half / 2 - 175, 155, 350, 350);
-        };
+        img.onload = () => ctx.drawImage(img, half / 2 - 175, 155, 350, 350);
         img.src = bridePhotoDataUrl;
       } else {
         ctx.fillStyle = "#e2e8f0";
@@ -530,8 +625,7 @@
       ctx.fillText("KUANZIA SAA 12:00 JIONI", rx, 550);
 
       ctx.fillText("RANGI", rx, 592);
-      const colors = ["#f9a8d4", "#c084fc", "#38bdf8"];
-      colors.forEach((c, idx) => {
+      ["#f9a8d4", "#c084fc", "#38bdf8"].forEach((c, idx) => {
         ctx.fillStyle = c;
         ctx.beginPath();
         ctx.arc(rx - 40 + idx * 40, 618, 13, 0, Math.PI * 2);
@@ -556,17 +650,14 @@
 
     /* ================= EXPORTS (PNG, CSV, PDF) ================= */
     function exportCardPng() {
-      const guestName = (document.getElementById("new-guest-name").value.trim() || "SADIK_MGULULI").replace(/\s+/g, "_").toUpperCase();
+      const guestName = (document.getElementById("new-guest-name").value.trim() || "BEATRICE_KATEMBO").replace(/\s+/g, "_").toUpperCase();
       const cardType = document.getElementById("new-card-type").value;
       const fileName = `Sendoff_${guestName}_${cardType}.png`;
       const dataUrl = document.getElementById("card-canvas").toDataURL("image/png");
-
       const a = document.createElement("a");
       a.href = dataUrl;
       a.download = fileName;
-      document.body.appendChild(a);
       a.click();
-      document.body.removeChild(a);
     }
 
     function exportCardPdf() {
@@ -578,14 +669,11 @@
       guests.forEach(g => {
         csv += `"${g.name}","${g.type}","${g.url}","${g.time}"\n`;
       });
-      const fileName = "Josephine_Malisa_Sendoff_Guests.csv";
-      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const blob = new Blob([csv], { type: "text/csv" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = fileName;
-      document.body.appendChild(a);
+      a.download = "Josephine_Malisa_Sendoff_Guests.csv";
       a.click();
-      document.body.removeChild(a);
     }
 
     function exportGuestsPdf() {
@@ -622,8 +710,8 @@
     }
 
     updateCounter();
+    initOfflineOcr();
     startCamera();
   </script>
 </body>
 </html>
-
