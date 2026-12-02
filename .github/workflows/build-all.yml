@@ -24,6 +24,15 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
+      - name: Bundle Offline QR & Tesseract OCR Assets
+        run: |
+          mkdir -p www/ocr
+          curl -sL https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js -o www/ocr/jsQR.js
+          curl -sL https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js -o www/ocr/tesseract.min.js
+          curl -sL https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/worker.min.js -o www/ocr/worker.min.js
+          curl -sL https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0/tesseract-core.wasm.js -o www/ocr/tesseract-core.wasm.js
+          curl -sL https://tessdata.projectnaptha.com/4.0.0/eng.traineddata.gz -o www/ocr/eng.traineddata.gz
+
       - name: Install Capacitor & Generate Android Project
         run: |
           npm install
@@ -59,6 +68,15 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Bundle Offline QR & Tesseract OCR Assets
+        run: |
+          mkdir -p www/ocr
+          curl -sL https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js -o www/ocr/jsQR.js
+          curl -sL https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js -o www/ocr/tesseract.min.js
+          curl -sL https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/worker.min.js -o www/ocr/worker.min.js
+          curl -sL https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.0/tesseract-core.wasm.js -o www/ocr/tesseract-core.wasm.js
+          curl -sL https://tessdata.projectnaptha.com/4.0.0/eng.traineddata.gz -o www/ocr/eng.traineddata.gz
+
       - name: Install Capacitor & Generate iOS Project
         run: |
           npm install
@@ -68,7 +86,7 @@ jobs:
       - name: Add iOS Camera & Photo Library Usage Descriptions
         run: |
           PLIST="ios/App/App/Info.plist"
-          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Camera is required to scan guest QR codes at the hall entrance.'" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'Camera is required to scan guest QR codes and names at the hall entrance.'" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string 'Photo library access is required to save generated invitation cards.'" "$PLIST" || true
 
       - name: Install CocoaPods & Build Unsigned iOS Archive
