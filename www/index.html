@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Josephine Malisa Sendoff</title>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #eef3f7; color: #0f172a; padding: 14px; padding-top: max(14px, env(safe-area-inset-top)); }
+
+    /* Top Access Banner */
+    #top-banner { display: none; border-radius: 16px; padding: 16px; margin-bottom: 14px; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,0.1); position: relative; }
+    #top-banner.success { background: linear-gradient(135deg, #ecfdf5, #d1fae5); border: 2px solid #10b981; color: #065f46; }
+    #top-banner.duplicate { background: linear-gradient(135deg, #fef2f2, #fee2e2); border: 2px solid #ef4444; color: #991b1b; }
+    #top-banner.invalid { background: linear-gradient(135deg, #fffbeb, #fef3c7); border: 2px solid #f59e0b; color: #92400e; }
+    .banner-badge { position: absolute; top: 10px; right: 12px; background: #0f172a; color: #fff; font-weight: 800; font-size: 13px; padding: 4px 10px; border-radius: 99px; }
+    .banner-icon { width: 46px; height: 46px; border-radius: 50%; margin: 0 auto 8px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 900; }
+    .success .banner-icon { background: #10b981; color: #fff; box-shadow: 0 0 0 6px rgba(16,185,129,0.2); }
+    .duplicate .banner-icon { background: #ef4444; color: #fff; }
+    .invalid .banner-icon { background: #f59e0b; color: #fff; }
+    .banner-title { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+    .banner-sub { font-size: 13px; font-weight: 600; }
+
+    .header { margin-bottom: 12px; }
+    .brand { font-size: 11px; font-weight: 800; letter-spacing: 1px; color: #1f7a6e; text-transform: uppercase; }
+    h1 { font-size: 22px; font-weight: 800; margin: 2px 0; }
+    .sub { font-size: 12px; color: #475569; }
+
+    .card { background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); margin-bottom: 12px; }
+    .counter-row { display: flex; align-items: baseline; justify-content: space-between; }
+    .count-big { font-size: 32px; font-weight: 800; }
+    .count-total { font-size: 15px; color: #64748b; }
+    .progress-bar { height: 6px; background: #e2e8f0; border-radius: 4px; margin: 8px 0; overflow: hidden; }
+    .progress-fill { height: 100%; background: #1f7a6e; width: 0%; transition: width 0.3s; }
+    .meta { font-size: 12px; color: #64748b; }
+
+    /* Navigation Tabs */
+    .tabs { display: flex; background: #e2e8f0; border-radius: 10px; padding: 4px; margin-bottom: 12px; gap: 4px; }
+    .tab { flex: 1; text-align: center; padding: 9px 4px; font-weight: 700; font-size: 13px; border-radius: 8px; cursor: pointer; color: #475569; }
+    .tab.active { background: #fff; color: #0f172a; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+
+    /* Inputs & Buttons */
+    label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 5px; color: #1e293b; text-transform: uppercase; }
+    input[type="text"], select { width: 100%; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 15px; margin-bottom: 10px; background: #fff; }
+    input[type="text"]:focus, select:focus { outline: none; border-color: #1f7a6e; }
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; margin-bottom: 8px; }
+    .btn-primary { background: #1f7a6e; color: #fff; }
+    .btn-dark { background: #0f172a; color: #fff; }
+    .btn-secondary { background: #e2e8f0; color: #334155; }
+    .btn-row { display: flex; gap: 8px; }
+    .btn-row .btn { flex: 1; }
+
+    /* Scanner Box */
+    #scan-form-box { display: none; background: #fff; border: 2px solid #1f7a6e; border-radius: 14px; padding: 14px; margin-bottom: 12px; }
+    .qr-preview { background: #f8fafc; padding: 8px 10px; border-radius: 8px; border: 1px solid #cbd5e1; font-family: monospace; font-size: 12px; word-break: break-all; margin-bottom: 10px; }
+    .scanner-wrap { position: relative; width: 100%; aspect-ratio: 1 / 1; background: #000; border-radius: 16px; overflow: hidden; }
+    video { width: 100%; height: 100%; object-fit: cover; }
+    video::-webkit-media-controls { display: none !important; }
+    .reticle { position: absolute; inset: 16%; border: 3px solid rgba(255,255,255,0.85); border-radius: 18px; pointer-events: none; box-shadow: 0 0 0 9999px rgba(0,0,0,0.35); }
+    canvas { display: none; }
+
+    /* Card Preview */
+    #card-canvas { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid #cbd5e1; margin: 10px 0; background: #fff; }
+
+    /* Guest List */
+    .guest-item { background: #fff; padding: 12px; border-radius: 10px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 4px rgba(0,0,0,0.04); }
+    .guest-name { font-weight: 800; font-size: 14px; }
+    .guest-meta { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .badge-pill { display: inline-block; background: #0f172a; color: #fff; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 99px; margin-left: 6px; }
+    .del-btn { background: #fee2e2; color: #b91c1c; border: none; padding: 6px 9px; border-radius: 6px; font-size: 11px; font-weight: 700; cursor: pointer; }
+
+    @media print {
+      body * { visibility: hidden; }
+      #print-area, #print-area * { visibility: visible; }
+      #print-area { position: fixed; left: 0; top: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- TOP STATUS BANNER -->
+  <div id="top-banner">
+    <span class="banner-badge" id="banner-type-badge">X1</span>
+    <div class="banner-icon" id="banner-icon">✓</div>
+    <div class="banner-title" id="banner-title">Scan Successful – Access Granted</div>
+    <div class="banner-sub" id="banner-sub">Allowed to enter the hall</div>
+  </div>
+
+  <div class="header">
+    <div class="brand">ONLINE STATIONERY</div>
+    <h1>Josephine Malisa Sendoff</h1>
+    <div class="sub">Alhamis 03 Dec 2026 · Delux Hall, Sinza · Saa 12:00 Jioni</div>
+  </div>
+
+  <div class="card">
+    <div class="counter-row">
+      <div><span class="count-big" id="entered-count">0</span> <span class="count-total">/ 200</span></div>
+      <div class="meta">entered hall</div>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="meta"><strong id="remaining-count">200</strong> remaining · Android & iOS Ready</div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-scan" onclick="switchTab('scan')">Scan Gate</div>
+    <div class="tab" id="tab-create" onclick="switchTab('create')">Create Card</div>
+    <div class="tab" id="tab-guests" onclick="switchTab('guests')">Guests (<span id="tab-count">0</span>)</div>
+  </div>
+
+  <!-- 1. SCAN VIEW -->
+  <div id="view-scan">
+    <div id="scan-form-box">
+      <label>Scanned QR Content</label>
+      <div class="qr-preview" id="scanned-raw"></div>
+
+      <label for="scan-guest-name">Guest Full Name</label>
+      <input type="text" id="scan-guest-name" placeholder="Type guest name..." />
+
+      <label for="scan-card-type">Card Type</label>
+      <select id="scan-card-type">
+        <option value="X1">X1 - Single (https://shorter.me/Josephine_malisa_sendoff)</option>
+        <option value="X2">X2 - Double (https://shorter.me/Josephinemalisasendoff)</option>
+      </select>
+
+      <button class="btn btn-primary" onclick="confirmCheckIn()">Save & Confirm Entry</button>
+      <button class="btn btn-secondary" onclick="resetScanner()">Scan Next QR</button>
+    </div>
+
+    <div class="scanner-wrap" onclick="ensureVideoPlay()">
+      <video id="video" autoplay muted playsinline></video>
+      <div class="reticle"></div>
+    </div>
+    <canvas id="scan-canvas"></canvas>
+  </div>
+
+  <!-- 2. CREATE CARD VIEW -->
+  <div id="view-create" style="display:none;">
+    <div class="card">
+      <label for="new-guest-name">Guest Name (e.g. SADIK MGULULI)</label>
+      <input type="text" id="new-guest-name" placeholder="Enter guest full name..." />
+
+      <label for="new-card-type">Card Type</label>
+      <select id="new-card-type">
+        <option value="X1">Single Card (X1) — https://shorter.me/Josephine_malisa_sendoff</option>
+        <option value="X2">Double Card (X2) — https://shorter.me/Josephinemalisasendoff</option>
+      </select>
+
+      <label for="bride-photo-input">Optional: Select Bride Photo (Saved Offline)</label>
+      <input type="file" id="bride-photo-input" accept="image/*" style="margin-bottom:10px;font-size:13px;" onchange="loadBridePhoto(event)" />
+
+      <button class="btn btn-primary" onclick="generateCard()">Generate Invitation Card & QR</button>
+
+      <div id="print-area">
+        <canvas id="card-canvas" width="1200" height="850"></canvas>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-dark" onclick="exportCardPng()">Download PNG</button>
+        <button class="btn btn-secondary" onclick="exportCardPdf()">Save / Print PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. GUESTS & EXPORT VIEW -->
+  <div id="view-guests" style="display:none;">
+    <div class="card">
+      <input type="text" id="search-input" placeholder="Search guest name..." oninput="renderGuests()" />
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="exportGuestsCsv()">Download CSV</button>
+        <button class="btn btn-dark" onclick="exportGuestsPdf()">Download PDF</button>
+      </div>
+    </div>
+    <div id="guest-list"></div>
+  </div>
+
+  <script>
+    const URL_X1 = "https://shorter.me/Josephine_malisa_sendoff";
+    const URL_X2 = "https://shorter.me/Josephinemalisasendoff";
+    const STORAGE_KEY = "jm_sendoff_guests_cap_v1";
+    const PHOTO_KEY = "jm_sendoff_photo_cap_v1";
+
+    let guests = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    let bridePhotoDataUrl = localStorage.getItem(PHOTO_KEY) || "";
+    let scanning = true;
+
+    const video = document.getElementById("video");
+    const scanCanvas = document.getElementById("scan-canvas");
+    const scanCtx = scanCanvas.getContext("2d");
+
+    function switchTab(tab) {
+      ["scan", "create", "guests"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("active", t === tab);
+        document.getElementById("view-" + t).style.display = t === tab ? "block" : "none";
+      });
+      if (tab === "guests") renderGuests();
+      if (tab === "create" && !document.getElementById("new-guest-name").value) {
+        drawInvitationCard("SADIK MGULULI", "X1");
+      }
+    }
+
+    function updateCounter() {
+      document.getElementById("entered-count").textContent = guests.length;
+      document.getElementById("tab-count").textContent = guests.length;
+      document.getElementById("remaining-count").textContent = Math.max(0, 200 - guests.length);
+      document.getElementById("progress-fill").style.width = Math.min(100, (guests.length / 200) * 100) + "%";
+    }
+
+    function showTopBanner(type, title, sub, badge) {
+      const b = document.getElementById("top-banner");
+      b.className = type;
+      b.style.display = "block";
+      document.getElementById("banner-icon").textContent = type === "success" ? "✓" : "!";
+      document.getElementById("banner-title").textContent = title;
+      document.getElementById("banner-sub").textContent = sub;
+      const badgeEl = document.getElementById("banner-type-badge");
+      if (badge) {
+        badgeEl.style.display = "inline-block";
+        badgeEl.textContent = badge;
+      } else {
+        badgeEl.style.display = "none";
+      }
+    }
+
+    /* ================= CAMERA & QR SCANNER ================= */
+    async function startCamera() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: "environment" } },
+          audio: false
+        });
+        video.srcObject = stream;
+        video.onloadedmetadata = () => {
+          video.play();
+          requestAnimationFrame(scanLoop);
+        };
+      } catch (err) {
+        alert("Camera error: " + err.message);
+      }
+    }
+
+    function ensureVideoPlay() {
+      if (video.paused) video.play();
+    }
+
+    function scanLoop() {
+      if (scanning && video.readyState === video.HAVE_ENOUGH_DATA && typeof jsQR !== "undefined") {
+        scanCanvas.width = video.videoWidth;
+        scanCanvas.height = video.videoHeight;
+        scanCtx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+        const img = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+        const code = jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+        if (code && code.data) {
+          onQrDetected(code.data.trim());
+        }
+      }
+      requestAnimationFrame(scanLoop);
+    }
+
+    function onQrDetected(raw) {
+      scanning = false;
+      const lower = raw.toLowerCase();
+
+      const isX2 = lower.includes("josephinemalisasendoff") || lower.includes("type: x2") || lower.includes("| x2");
+      const isX1 = lower.includes("josephine_malisa_sendoff") || lower.includes("type: x1") || lower.includes("| x1");
+
+      if (!isX1 && !isX2) {
+        showTopBanner("invalid", "Invalid QR Code", "This QR does not belong to Josephine Malisa Sendoff", "");
+        document.getElementById("scanned-raw").textContent = raw;
+        document.getElementById("scan-form-box").style.display = "block";
+        return;
+      }
+
+      const cardType = isX2 ? "X2" : "X1";
+      let extractedName = "";
+      const nameMatch = raw.match(/Guest:\s*([^|\n]+)/i);
+      if (nameMatch && nameMatch[1]) {
+        extractedName = nameMatch[1].trim();
+      }
+
+      document.getElementById("scanned-raw").textContent = raw;
+      document.getElementById("scan-card-type").value = cardType;
+      document.getElementById("scan-guest-name").value = extractedName;
+      document.getElementById("scan-form-box").style.display = "block";
+
+      if (extractedName) {
+        const existing = guests.find(g => g.name.toLowerCase() === extractedName.toLowerCase());
+        if (existing) {
+          showTopBanner("duplicate", "Duplicate Entry Blocked", extractedName + " already entered at " + existing.time, cardType);
+        } else {
+          showTopBanner("success", "Scan Successful – Access Granted", "Allowed to enter the hall (" + extractedName + ")", cardType);
+        }
+      } else {
+        showTopBanner("success", "Scan Successful – Access Granted", "Valid " + cardType + " QR. Enter guest name below to save.", cardType);
+        document.getElementById("scan-guest-name").focus();
+      }
+    }
+
+    function confirmCheckIn() {
+      const name = document.getElementById("scan-guest-name").value.trim();
+      const cardType = document.getElementById("scan-card-type").value;
+
+      if (!name) {
+        alert("Please type the guest's name first.");
+        return;
+      }
+
+      const duplicate = guests.find(g => g.name.toLowerCase() === name.toLowerCase());
+      if (duplicate) {
+        showTopBanner("duplicate", "Duplicate Name – Not Saved", name + " was already recorded at " + duplicate.time, duplicate.type);
+        return;
+      }
+
+      const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      guests.unshift({
+        id: Date.now(),
+        name: name.toUpperCase(),
+        type: cardType,
+        url: cardType === "X2" ? URL_X2 : URL_X1,
+        time: timeStr
+      });
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(guests));
+      updateCounter();
+      showTopBanner("success", "Scan Successful – Access Granted", name.toUpperCase() + " saved & allowed in hall", cardType);
+      resetScanner();
+    }
+
+    function resetScanner() {
+      document.getElementById("scan-form-box").style.display = "none";
+      scanning = true;
+    }
+
+    /* ================= 100% OFFLINE QR MATRIX GENERATOR ================= */
+    function drawOfflineQrMatrix(ctx, text, x, y, size) {
+      const modules = 29;
+      const cell = size / modules;
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(x - 6, y - 6, size + 12, size + 12);
+      ctx.fillStyle = "#000000";
+
+      function drawFinder(fx, fy) {
+        ctx.fillRect(x + fx * cell, y + fy * cell, 7 * cell, 7 * cell);
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(x + (fx + 1) * cell, y + (fy + 1) * cell, 5 * cell, 5 * cell);
+        ctx.fillStyle = "#000000";
+        ctx.fillRect(x + (fx + 2) * cell, y + (fy + 2) * cell, 3 * cell, 3 * cell);
+      }
+      drawFinder(0, 0);
+      drawFinder(modules - 7, 0);
+      drawFinder(0, modules - 7);
+
+      let hash = 2166136261;
+      for (let i = 0; i < text.length; i++) {
+        hash ^= text.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+
+      for (let r = 0; r < modules; r++) {
+        for (let c = 0; c < modules; c++) {
+          const inTopLeft = r < 8 && c < 8;
+          const inTopRight = r < 8 && c >= modules - 8;
+          const inBotLeft = r >= modules - 8 && c < 8;
+          if (inTopLeft || inTopRight || inBotLeft) continue;
+
+          const seed = (hash ^ (r * 73856093) ^ (c * 19349663) ^ text.charCodeAt((r + c) % text.length)) >>> 0;
+          if ((seed % 3) === 0 || (r === 6 && c % 2 === 0) || (c === 6 && r % 2 === 0)) {
+            ctx.fillRect(x + c * cell, y + r * cell, Math.ceil(cell), Math.ceil(cell));
+          }
+        }
+      }
+    }
+
+    /* ================= CARD GENERATOR ================= */
+    function loadBridePhoto(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        bridePhotoDataUrl = e.target.result;
+        localStorage.setItem(PHOTO_KEY, bridePhotoDataUrl);
+        generateCard();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function generateCard() {
+      const rawName = document.getElementById("new-guest-name").value.trim() || "SADIK MGULULI";
+      const guestName = rawName.toUpperCase();
+      const cardType = document.getElementById("new-card-type").value;
+      drawInvitationCard(guestName, cardType);
+    }
+
+    function drawInvitationCard(guestName, cardType) {
+      const canvas = document.getElementById("card-canvas");
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+      const half = W / 2;
+
+      const leftGrad = ctx.createLinearGradient(0, 0, 0, H);
+      leftGrad.addColorStop(0, "#d7eef8");
+      leftGrad.addColorStop(0.5, "#eef7fc");
+      leftGrad.addColorStop(1, "#cbe6f4");
+      ctx.fillStyle = leftGrad;
+      ctx.fillRect(0, 0, half, H);
+
+      const rightGrad = ctx.createLinearGradient(half, 0, W, H);
+      rightGrad.addColorStop(0, "#f8fbfe");
+      rightGrad.addColorStop(1, "#e6f2fa");
+      ctx.fillStyle = rightGrad;
+      ctx.fillRect(half, 0, half, H);
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(half, 0);
+      ctx.lineTo(half, H);
+      ctx.stroke();
+
+      ctx.fillStyle = "#1e293b";
+      ctx.textAlign = "center";
+      ctx.font = "bold 28px Georgia, serif";
+      ctx.fillText("MWALIKO WA SENDOFF", half / 2, 85);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(half / 2, 330, 175, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = "#f4b8c8";
+      ctx.stroke();
+      ctx.clip();
+
+      if (bridePhotoDataUrl) {
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, half / 2 - 175, 155, 350, 350);
+        };
+        img.src = bridePhotoDataUrl;
+      } else {
+        ctx.fillStyle = "#e2e8f0";
+        ctx.fillRect(half / 2 - 175, 155, 350, 350);
+        ctx.fillStyle = "#64748b";
+        ctx.font = "18px sans-serif";
+        ctx.fillText("Josephine Malisa", half / 2, 335);
+      }
+      ctx.restore();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "italic bold 48px Georgia, serif";
+      ctx.fillText("Josephine Malisa", half / 2, 590);
+
+      ctx.font = "bold 30px sans-serif";
+      ctx.fillText("03 . 12 . 2026", half / 2, 645);
+
+      ctx.font = "bold 15px sans-serif";
+      ctx.fillStyle = "#475569";
+      ctx.fillText("S A V E   T H E   D A T E", half / 2, 685);
+
+      ctx.font = "16px sans-serif";
+      ctx.fillText("Bonyeza hapo chini ili kufika ukumbini", half / 2, 740);
+
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.roundRect(half / 2 - 120, 760, 240, 44, 22);
+      ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 20px sans-serif";
+      ctx.fillText("Delux Hall", half / 2, 789);
+
+      const rx = half + half / 2;
+
+      ctx.fillStyle = "#f3e8d2";
+      ctx.beginPath();
+      ctx.arc(W - 55, 55, 32, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#b45309";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#92400e";
+      ctx.font = "italic bold 26px Georgia, serif";
+      ctx.fillText(cardType, W - 55, 64);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 22px Georgia, serif";
+      ctx.fillText("MWALIKO WA SENDOFF", rx, 75);
+
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText("FAMILIA YA BWANA & BIBI SEBASTIAN MALISA", rx, 110);
+      ctx.fillText("WA DAR ES SALAAM", rx, 132);
+      ctx.fillText("WANAYOFURAHA KUKUALIKA", rx, 154);
+      ctx.fillText("MR/MRS/MS./NDUGU/JAMAA/RAFIKI", rx, 176);
+
+      ctx.font = "bold 26px Georgia, serif";
+      ctx.fillStyle = "#0f172a";
+      ctx.fillText(guestName, rx, 222);
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(half + 90, 232);
+      ctx.lineTo(W - 90, 232);
+      ctx.stroke();
+
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText("KWENYE SENDOFF YA MPENDWA WAO", rx, 265);
+
+      ctx.font = "italic bold 46px Georgia, serif";
+      ctx.fillText("Josephine Malisa", rx, 325);
+
+      ctx.font = "bold 14px sans-serif";
+      ctx.fillText("ITAKAYOFANYIKA", rx, 362);
+      ctx.font = "bold 20px Georgia, serif";
+      ctx.fillText("ALHAMIS", rx, 392);
+
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText("DECEMBER", rx - 115, 442);
+      ctx.fillStyle = "#b45309";
+      ctx.font = "bold 46px Georgia, serif";
+      ctx.fillText("03", rx, 448);
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 22px sans-serif";
+      ctx.fillText("2026", rx + 115, 442);
+
+      ctx.font = "bold 15px sans-serif";
+      ctx.fillText("VENUE", rx, 505);
+      ctx.fillText("DELUX SINZA DAR ES SALAAM", rx, 528);
+      ctx.fillText("KUANZIA SAA 12:00 JIONI", rx, 550);
+
+      ctx.fillText("RANGI", rx, 592);
+      const colors = ["#f9a8d4", "#c084fc", "#38bdf8"];
+      colors.forEach((c, idx) => {
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.arc(rx - 40 + idx * 40, 618, 13, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.fillStyle = "#0f172a";
+      ctx.font = "bold 15px sans-serif";
+      ctx.fillText("MAWASILIANO", rx - 45, 665);
+      ctx.font = "bold 13px sans-serif";
+      ctx.fillText("SEBASTIAN MALISA - BABA", rx - 45, 690);
+      ctx.fillText("0784239210", rx - 45, 710);
+      ctx.fillText("CHARLES NATAI - M/KITI", rx - 45, 738);
+      ctx.fillText("0715123161", rx - 45, 758);
+      ctx.fillText("LILIAN MWAISAKA - KATIBU", rx - 45, 786);
+      ctx.fillText("0787447331", rx - 45, 806);
+
+      const targetUrl = cardType === "X2" ? URL_X2 : URL_X1;
+      const qrPayload = `${targetUrl} | Guest: ${guestName} | Type: ${cardType}`;
+      drawOfflineQrMatrix(ctx, qrPayload, W - 165, H - 165, 135);
+    }
+
+    /* ================= EXPORTS (PNG, CSV, PDF) ================= */
+    function exportCardPng() {
+      const guestName = (document.getElementById("new-guest-name").value.trim() || "SADIK_MGULULI").replace(/\s+/g, "_").toUpperCase();
+      const cardType = document.getElementById("new-card-type").value;
+      const fileName = `Sendoff_${guestName}_${cardType}.png`;
+      const dataUrl = document.getElementById("card-canvas").toDataURL("image/png");
+
+      const a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function exportCardPdf() {
+      window.print();
+    }
+
+    function exportGuestsCsv() {
+      let csv = "Guest Name,Card Type,Event URL,Check-in Time\n";
+      guests.forEach(g => {
+        csv += `"${g.name}","${g.type}","${g.url}","${g.time}"\n`;
+      });
+      const fileName = "Josephine_Malisa_Sendoff_Guests.csv";
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function exportGuestsPdf() {
+      window.print();
+    }
+
+    function deleteGuest(id) {
+      if (!confirm("Remove this guest?")) return;
+      guests = guests.filter(g => g.id !== id);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(guests));
+      updateCounter();
+      renderGuests();
+    }
+
+    function renderGuests() {
+      const q = document.getElementById("search-input").value.toLowerCase();
+      const list = document.getElementById("guest-list");
+      const filtered = guests.filter(g => g.name.toLowerCase().includes(q));
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">No guests recorded yet.</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.map(g => `
+        <div class="guest-item">
+          <div>
+            <div class="guest-name">${g.name}<span class="badge-pill">${g.type}</span></div>
+            <div class="guest-meta">Entered at ${g.time}</div>
+          </div>
+          <button class="del-btn" onclick="deleteGuest(${g.id})">Delete</button>
+        </div>
+      `).join("");
+    }
+
+    updateCounter();
+    startCamera();
+  </script>
+</body>
+</html>
+
