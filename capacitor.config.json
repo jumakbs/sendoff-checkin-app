@@ -1,0 +1,10 @@
+{
+  "appId": "com.onlinestationery.sendoff",
+  "appName": "Sendoff Check-in",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "https"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "sendoff-checkin-app",
+  "version": "1.0.0",
+  "description": "Josephine Malisa Sendoff QR Scanner & Card Generator for Android and iOS",
+  "private": true,
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/cli": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "@capacitor/ios": "^6.0.0"
+  }
+}
