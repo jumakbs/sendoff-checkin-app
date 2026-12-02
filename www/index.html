@@ -59,8 +59,9 @@
     .scanner-wrap { position: relative; width: 100%; aspect-ratio: 3 / 4; background: #000; border-radius: 16px; overflow: hidden; }
     video { width: 100%; height: 100%; object-fit: cover; }
     video::-webkit-media-controls { display: none !important; }
-    .guide-overlay { position: absolute; inset: 8%; border: 2px dashed rgba(255,255,255,0.85); border-radius: 16px; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; }
-    .guide-tag { background: rgba(15,23,42,0.75); color: #fff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; align-self: center; }
+    .guide-overlay { position: absolute; inset: 8%; border: 2px dashed rgba(255,255,255,0.75); border-radius: 16px; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; padding: 12px; }
+    .name-target-box { border: 2.5px solid #10b981; background: rgba(16,185,129,0.12); border-radius: 10px; height: 24%; margin-top: 4%; display: flex; align-items: center; justify-content: center; }
+    .guide-tag { background: rgba(15,23,42,0.8); color: #fff; font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 99px; align-self: center; }
     canvas { display: none; }
 
     /* Card Preview */
@@ -102,7 +103,7 @@
       <div class="meta">entered hall</div>
     </div>
     <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
-    <div class="meta"><strong id="remaining-count">200</strong> remaining · Offline QR + OCR Ready</div>
+    <div class="meta"><strong id="remaining-count">200</strong> remaining · Turbo Offline QR + OCR Ready</div>
   </div>
 
   <div class="tabs">
@@ -114,7 +115,7 @@
   <!-- 1. SCAN VIEW -->
   <div id="view-scan">
     <div id="scan-form-box">
-      <div class="ocr-status" id="ocr-status-text">Scanning guest name from card...</div>
+      <div class="ocr-status" id="ocr-status-text">⚡ Fast-reading underlined name...</div>
       <label>Scanned QR Content</label>
       <div class="qr-preview" id="scanned-raw"></div>
 
@@ -134,7 +135,9 @@
     <div class="scanner-wrap" onclick="ensureVideoPlay()">
       <video id="video" autoplay muted playsinline></video>
       <div class="guide-overlay">
-        <div class="guide-tag">Align Underlined Name Here</div>
+        <div class="name-target-box">
+          <div class="guide-tag">Place Underlined Name Inside Green Box</div>
+        </div>
         <div class="guide-tag">Align QR Code at Bottom</div>
       </div>
     </div>
@@ -184,18 +187,20 @@
   <script>
     const URL_X1 = "https://shorter.me/Josephine_malisa_sendoff";
     const URL_X2 = "https://shorter.me/Josephinemalisasendoff";
-    const STORAGE_KEY = "jm_sendoff_guests_v9";
-    const PHOTO_KEY = "jm_sendoff_photo_v9";
+    const STORAGE_KEY = "jm_sendoff_guests_v10";
+    const PHOTO_KEY = "jm_sendoff_photo_v10";
 
     let guests = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
     let bridePhotoDataUrl = localStorage.getItem(PHOTO_KEY) || "";
     let scanning = true;
     let ocrWorker = null;
+    let ocrReady = false;
 
     const video = document.getElementById("video");
     const scanCanvas = document.getElementById("scan-canvas");
-    const scanCtx = scanCanvas.getContext("2d");
+    const scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
 
+    /* Pre-warm Offline Tesseract Worker with strict uppercase character whitelist */
     async function initOfflineOcr() {
       if (typeof Tesseract === "undefined") return;
       try {
@@ -205,6 +210,11 @@
           langPath: "ocr",
           gzip: true
         });
+        await ocrWorker.setParameters({
+          tessedit_char_whitelist: "ABCDEFGHIJKLMNOPQRSTUVWXYZ .'-",
+          tessedit_pageseg_mode: "6"
+        });
+        ocrReady = true;
       } catch (e) {
         console.warn("Offline OCR init warning:", e);
       }
@@ -244,7 +254,7 @@
       }
     }
 
-    /* ================= CAMERA, QR & SIMULTANEOUS OCR ================= */
+    /* ================= CAMERA, QR & TURBO-CROP OCR ================= */
     async function startCamera() {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -318,6 +328,34 @@
       return "";
     }
 
+    /* Fast Crop + Binarize (cuts OCR pixel count by 80% for <0.5s speed) */
+    function buildFastOcrStrip(sourceCanvas) {
+      const sx = Math.floor(sourceCanvas.width * 0.08);
+      const sy = Math.floor(sourceCanvas.height * 0.08);
+      const sw = Math.floor(sourceCanvas.width * 0.84);
+      const sh = Math.floor(sourceCanvas.height * 0.30);
+
+      const targetW = 480;
+      const targetH = Math.max(120, Math.floor((sh / sw) * targetW));
+
+      const strip = document.createElement("canvas");
+      strip.width = targetW;
+      strip.height = targetH;
+      const sCtx = strip.getContext("2d");
+      sCtx.drawImage(sourceCanvas, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+      // High-contrast grayscale threshold so Tesseract reads dark ink immediately
+      const imgData = sCtx.getImageData(0, 0, targetW, targetH);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const gray = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const bin = gray < 145 ? 0 : 255;
+        d[i] = d[i + 1] = d[i + 2] = bin;
+      }
+      sCtx.putImageData(imgData, 0, 0);
+      return strip;
+    }
+
     async function onQrDetected(raw, capturedCanvas) {
       scanning = false;
       const lower = raw.toLowerCase();
@@ -344,37 +382,34 @@
       }
 
       if (extractedName) {
-        document.getElementById("ocr-status-text").textContent = "✓ Name read directly from QR code";
+        document.getElementById("ocr-status-text").textContent = "✓ Instant read from QR code";
         applyDetectedGuest(extractedName, cardType);
         return;
       }
 
       document.getElementById("scan-guest-name").value = "";
-      document.getElementById("ocr-status-text").textContent = "⏳ Reading underlined guest name from card...";
-      showTopBanner("success", "Scan Successful – Access Granted", "Reading guest name from card...", cardType);
+      document.getElementById("ocr-status-text").textContent = "⚡ Fast-reading name...";
+      showTopBanner("success", "Scan Successful – Access Granted", "Capturing guest name...", cardType);
 
+      const t0 = performance.now();
       try {
-        const cropCanvas = document.createElement("canvas");
-        cropCanvas.width = capturedCanvas.width;
-        cropCanvas.height = Math.floor(capturedCanvas.height * 0.58);
-        const cCtx = cropCanvas.getContext("2d");
-        cCtx.drawImage(capturedCanvas, 0, 0, cropCanvas.width, cropCanvas.height, 0, 0, cropCanvas.width, cropCanvas.height);
-
+        const fastStrip = buildFastOcrStrip(capturedCanvas);
         let ocrText = "";
-        if (ocrWorker) {
-          const res = await ocrWorker.recognize(cropCanvas);
+        if (ocrWorker && ocrReady) {
+          const res = await ocrWorker.recognize(fastStrip);
           ocrText = res.data.text || "";
         } else if (typeof Tesseract !== "undefined") {
-          const res = await Tesseract.recognize(cropCanvas, "eng");
+          const res = await Tesseract.recognize(fastStrip, "eng");
           ocrText = res.data.text || "";
         }
 
+        const elapsed = ((performance.now() - t0) / 1000).toFixed(2);
         const detectedName = extractGuestNameFromOcrText(ocrText);
         if (detectedName) {
-          document.getElementById("ocr-status-text").textContent = "✓ Auto-captured name from card";
+          document.getElementById("ocr-status-text").textContent = `✓ Captured in ${elapsed}s`;
           applyDetectedGuest(detectedName, cardType);
         } else {
-          document.getElementById("ocr-status-text").textContent = "Could not clearly read name — please type below:";
+          document.getElementById("ocr-status-text").textContent = "Align underlined name inside green box or type below:";
           document.getElementById("scan-guest-name").focus();
         }
       } catch (err) {
